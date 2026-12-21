@@ -1,0 +1,15 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Text Editor
+GenericName=Text Editor
+Comment=Fast native text and code editor
+Exec=lerp-edit %F
+TryExec=lerp-edit
+Icon=accessories-text-editor
+Terminal=false
+Categories=Utility;TextEditor;
+MimeType=text/plain;text/markdown;text/x-c++src;text/x-csrc;text/x-chdr;text/x-python;application/json;text/javascript;text/x-shellscript;text/css;text/html;text/x-qml;
+Keywords=editor;text;code;notes;markdown;plain;lerp;
+StartupNotify=true
+StartupWMClass=org.lerp.TextEditor
