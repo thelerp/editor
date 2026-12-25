@@ -135,7 +135,7 @@ void EditorApp::buildUi() {
   });
   m_win->contentRoot()->addChild(m_tabBar, 0.0);
 
-  // Outer Cradle -> Optional Banner + Soft Rounded SurfaceLow Document Sheet
+  // Outer Cradle -> Optional Banner + Soft Rounded Document Sheet (SurfaceLow dark / Surface light)
   auto* cradle = new FlexItem(FlexDirection::Column);
   cradle->setBackground(ColorRole::WindowBg, Tokens::Radius::None);
   cradle->setPadding(Tokens::Space::Xs, Tokens::Space::Sm);
@@ -149,7 +149,12 @@ void EditorApp::buildUi() {
   cradle->addChild(m_noticeBanner, 0.0);
 
   auto* sheet = new FlexItem(FlexDirection::Column);
-  sheet->setBackground(ColorRole::SurfaceLow, Tokens::Radius::Card);
+  auto syncSheetRole = [sheet]() {
+    sheet->setBackground(Theme::instance().isDark() ? ColorRole::SurfaceLow : ColorRole::Surface,
+                         Tokens::Radius::Card);
+  };
+  syncSheetRole();
+  connect(&Theme::instance(), &Theme::changed, sheet, syncSheetRole);
   sheet->setClip(true);
   sheet->setOnDrop([this](const QList<QUrl>& urls, Qt::DropAction) {
     for (const QUrl& u : urls) {
