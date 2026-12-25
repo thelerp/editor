@@ -4,16 +4,14 @@
 // Banner, PreferencesGroup bottom sheets, and 3-way unsaved-changes AlertDialog.
 #include "EditorApp.hpp"
 #include "lerp/kit/AppEntry.hpp"
+#include "lerp/kit/AppSettings.hpp"
 
 #include <QDateTime>
 #include <QDir>
-#include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
-#include <QJsonDocument>
 #include <QKeySequence>
 #include <QPointer>
-#include <QStandardPaths>
 #include <QUrl>
 
 #include <algorithm>
@@ -531,18 +529,11 @@ bool EditorApp::saveCurrent() {
   return false;
 }
 
-QString EditorApp::recentStorePath() const {
-  const QString cfg = QStandardPaths::writableLocation(QStandardPaths::ConfigLocation);
-  return cfg + QStringLiteral("/lerp/editor-recent.json");
-}
-
 void EditorApp::loadRecentFiles() {
-  QFile f(recentStorePath());
-  if (!f.open(QIODevice::ReadOnly)) return;
-  const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
-  if (!doc.isArray()) return;
+  lerp::kit::AppSettings prefs(QStringLiteral("edit"));
+  const QJsonArray arr = prefs.getArray(QStringLiteral("recentFiles"));
   m_recentFiles.clear();
-  for (const QJsonValue& v : doc.array()) {
+  for (const QJsonValue& v : arr) {
     const QString p = v.toString();
     if (!p.isEmpty() && QFileInfo::exists(p)) m_recentFiles.push_back(p);
   }
@@ -554,14 +545,11 @@ void EditorApp::recordRecentFile(const QString& path) {
   m_recentFiles.insert(m_recentFiles.begin(), clean);
   if (m_recentFiles.size() > 8) m_recentFiles.resize(8);
 
-  const QString store = recentStorePath();
-  QDir().mkpath(QFileInfo(store).absolutePath());
-  QFile f(store);
-  if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-    QJsonArray arr;
-    for (const QString& p : m_recentFiles) arr.append(p);
-    f.write(QJsonDocument(arr).toJson(QJsonDocument::Compact));
-  }
+  QJsonArray arr;
+  for (const QString& p : m_recentFiles) arr.append(p);
+  lerp::kit::AppSettings prefs(QStringLiteral("edit"));
+  prefs.set(QStringLiteral("recentFiles"), arr);
+  (void)prefs.flush();
 }
 
 void EditorApp::cycleTab(int delta) {

@@ -46,7 +46,6 @@ private:
   void reloadActiveDocument();
   bool openFilePath(const QString& path);
   bool saveCurrent();
-  [[nodiscard]] QString recentStorePath() const;
   void loadRecentFiles();
   void recordRecentFile(const QString& path);
   void cycleTab(int delta);
