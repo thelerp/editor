@@ -16,7 +16,7 @@
 #include <string_view>
 #include <vector>
 
-namespace lerpos::editor::ui {
+namespace lerp::editor::ui {
 
 [[nodiscard]] std::size_t utf8CodepointColumn(const std::string& s, std::size_t byteCol) noexcept;
 
@@ -48,7 +48,7 @@ public:
 
   explicit CodeCanvas(QQuickItem* parent = nullptr);
 
-  void setDocument(lerpos::editor::Document* doc);
+  void setDocument(lerp::editor::Document* doc);
 
   void setShowLineNumbers(bool show);
   [[nodiscard]] bool showLineNumbers() const noexcept { return m_showLineNumbers; }
@@ -59,7 +59,7 @@ public:
   void setFontSizePx(int px);
   [[nodiscard]] int fontSizePx() const noexcept { return m_fontPx; }
 
-  void setFindMatches(std::vector<lerpos::editor::FindMatch> matches, int activeMatch);
+  void setFindMatches(std::vector<lerp::editor::FindMatch> matches, int activeMatch);
 
   void setOnTextChanged(std::function<void()> cb) { m_onTextChanged = std::move(cb); }
   void setOnCursorChanged(std::function<void()> cb) { m_onCursorChanged = std::move(cb); }
@@ -107,7 +107,7 @@ private:
   [[nodiscard]] Pos hitTest(const QPointF& pt) const;
   void paintEditor(QPainter& p);
 
-  lerpos::editor::Document* m_doc = nullptr;
+  lerp::editor::Document* m_doc = nullptr;
   CaretItem* m_caretItem = nullptr;
   QTimer* m_blinkTimer = nullptr;
   QMetaObject::Connection m_windowConn;
@@ -124,11 +124,11 @@ private:
   qreal m_dpr = 1.0;
   bool m_texDirty = true;
 
-  std::vector<lerpos::editor::FindMatch> m_matches;
+  std::vector<lerp::editor::FindMatch> m_matches;
   int m_activeMatch = -1;
   std::function<void()> m_onTextChanged;
   std::function<void()> m_onCursorChanged;
   std::function<void(QPointF)> m_onContextMenu;
 };
 
-} // namespace lerpos::editor::ui
+} // namespace lerp::editor::ui

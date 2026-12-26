@@ -20,22 +20,22 @@
 #include <cmath>
 #include <utility>
 
-namespace lerpos::editor::ui {
+namespace lerp::editor::ui {
 
 using namespace lerp::kit;
 
 namespace {
 
-QColor tokenColor(lerpos::editor::TokenKind kind, bool dark) {
+QColor tokenColor(lerp::editor::TokenKind kind, bool dark) {
   switch (kind) {
-  case lerpos::editor::TokenKind::Keyword:      return QColor(dark ? "#FF6B5B" : "#C82818");
-  case lerpos::editor::TokenKind::Type:         return QColor(dark ? "#7DD3FC" : "#0369A1");
-  case lerpos::editor::TokenKind::String:       return QColor(dark ? "#86EFAC" : "#15803D");
-  case lerpos::editor::TokenKind::Comment:      return QColor(dark ? "#6E6E6E" : "#8C8C8C");
-  case lerpos::editor::TokenKind::Number:       return QColor(dark ? "#FDBA74" : "#B45309");
-  case lerpos::editor::TokenKind::Preprocessor: return QColor(dark ? "#C4B5FD" : "#6D28D9");
-  case lerpos::editor::TokenKind::Function:     return QColor(dark ? "#FDE68A" : "#854D0E");
-  case lerpos::editor::TokenKind::Plain:
+  case lerp::editor::TokenKind::Keyword:      return QColor(dark ? "#FF6B5B" : "#C82818");
+  case lerp::editor::TokenKind::Type:         return QColor(dark ? "#7DD3FC" : "#0369A1");
+  case lerp::editor::TokenKind::String:       return QColor(dark ? "#86EFAC" : "#15803D");
+  case lerp::editor::TokenKind::Comment:      return QColor(dark ? "#6E6E6E" : "#8C8C8C");
+  case lerp::editor::TokenKind::Number:       return QColor(dark ? "#FDBA74" : "#B45309");
+  case lerp::editor::TokenKind::Preprocessor: return QColor(dark ? "#C4B5FD" : "#6D28D9");
+  case lerp::editor::TokenKind::Function:     return QColor(dark ? "#FDE68A" : "#854D0E");
+  case lerp::editor::TokenKind::Plain:
   default:
     return resolveColor(ColorRole::Text);
   }
@@ -180,7 +180,7 @@ CodeCanvas::CodeCanvas(QQuickItem* parent)
   });
 }
 
-void CodeCanvas::setDocument(lerpos::editor::Document* doc) {
+void CodeCanvas::setDocument(lerp::editor::Document* doc) {
   m_doc = doc;
   clearSelection();
   m_scrollY = 0.0;
@@ -210,7 +210,7 @@ void CodeCanvas::setFontSizePx(int px) {
   markDirty();
 }
 
-void CodeCanvas::setFindMatches(std::vector<lerpos::editor::FindMatch> matches, int activeMatch) {
+void CodeCanvas::setFindMatches(std::vector<lerp::editor::FindMatch> matches, int activeMatch) {
   m_matches = std::move(matches);
   m_activeMatch = activeMatch;
   if (m_activeMatch >= 0 && m_activeMatch < static_cast<int>(m_matches.size()) && m_doc) {
@@ -968,7 +968,7 @@ void CodeCanvas::paintEditor(QPainter& p) {
     if (!m_matches.empty() && hasLayoutLine) {
       auto it = std::lower_bound(
           m_matches.begin(), m_matches.end(), ln,
-          [](const lerpos::editor::FindMatch& m, std::size_t target) { return m.line < target; });
+          [](const lerp::editor::FindMatch& m, std::size_t target) { return m.line < target; });
       for (; it != m_matches.end() && it->line == ln; ++it) {
         const std::size_t mi = static_cast<std::size_t>(it - m_matches.begin());
         const int u0 = utf8ByteToUtf16(raw, it->col);
@@ -1018,7 +1018,7 @@ void CodeCanvas::paintEditor(QPainter& p) {
           fr.start = u0;
           fr.length = u1 - u0;
           fr.format.setForeground(tokenColor(sp.kind, dark));
-          if (sp.kind == lerpos::editor::TokenKind::Comment) {
+          if (sp.kind == lerp::editor::TokenKind::Comment) {
             fr.format.setFontItalic(true);
           }
           formats.push_back(fr);
@@ -1048,4 +1048,4 @@ void CodeCanvas::paintEditor(QPainter& p) {
   }
 }
 
-} // namespace lerpos::editor::ui
+} // namespace lerp::editor::ui

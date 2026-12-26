@@ -9,7 +9,7 @@
 #include <limits>
 #include <utility>
 
-namespace lerpos::editor {
+namespace lerp::editor {
 
   namespace {
 
@@ -509,4 +509,4 @@ namespace lerpos::editor {
     return normalizeLf(std::string_view(utf8.constData(), static_cast<std::size_t>(utf8.size())));
   }
 
-} // namespace lerpos::editor
+} // namespace lerp::editor

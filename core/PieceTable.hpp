@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-namespace lerpos::editor {
+namespace lerp::editor {
 
   enum class EditKind : std::uint8_t {
     Typing,
@@ -110,4 +110,4 @@ namespace lerpos::editor {
     bool m_canCoalesce = false;
   };
 
-} // namespace lerpos::editor
+} // namespace lerp::editor

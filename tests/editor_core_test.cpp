@@ -6,9 +6,9 @@
 #include <iostream>
 #include <string>
 
-using lerpos::editor::Document;
-using lerpos::editor::EditorSession;
-using lerpos::editor::TokenKind;
+using lerp::editor::Document;
+using lerp::editor::EditorSession;
+using lerp::editor::TokenKind;
 
 namespace {
 
@@ -29,7 +29,7 @@ namespace {
     }
   }
 
-  bool hasSpan(const std::vector<lerpos::editor::SyntaxSpan>& spans, std::string_view line,
+  bool hasSpan(const std::vector<lerp::editor::SyntaxSpan>& spans, std::string_view line,
                std::string_view token, TokenKind kind) {
     for (const auto& s : spans) {
       if (s.kind == kind && line.substr(s.start, s.length) == token) {

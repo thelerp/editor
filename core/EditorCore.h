@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-namespace lerpos::editor {
+namespace lerp::editor {
 
   enum class TokenKind : unsigned char {
     Plain,
@@ -132,4 +132,4 @@ namespace lerpos::editor {
     std::size_t m_active = 0;
   };
 
-} // namespace lerpos::editor
+} // namespace lerp::editor

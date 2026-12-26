@@ -14,7 +14,7 @@
 #include <mutex>
 #include <utility>
 
-namespace lerpos::editor {
+namespace lerp::editor {
 
   namespace {
 
@@ -337,4 +337,4 @@ namespace lerpos::editor {
     return spans;
   }
 
-} // namespace lerpos::editor
+} // namespace lerp::editor

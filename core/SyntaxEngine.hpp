@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-namespace lerpos::editor {
+namespace lerp::editor {
 
   // Incremental multi-line syntax highlighting backed by KF6::SyntaxHighlighting (468 languages, MIT).
   // Caches per-line exit states and only re-lexes from the first edited line forward.
@@ -45,4 +45,4 @@ namespace lerpos::editor {
     std::unique_ptr<Impl> m_impl;
   };
 
-} // namespace lerpos::editor
+} // namespace lerp::editor

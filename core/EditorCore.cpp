@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-namespace lerpos::editor {
+namespace lerp::editor {
 
   namespace {
 
@@ -421,4 +421,4 @@ namespace lerpos::editor {
     }
   }
 
-} // namespace lerpos::editor
+} // namespace lerp::editor
