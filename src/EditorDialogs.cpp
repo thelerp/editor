@@ -1,4 +1,5 @@
 #include "EditorApp.hpp"
+#include <lerp/kit/UI.hpp>
 
 #include <QDir>
 #include <QFileInfo>
@@ -9,9 +10,11 @@
 #include <filesystem>
 #include <utility>
 
-namespace lerpos::editor::ui {
+namespace lerp::editor::ui {
 
 using namespace lerp::kit;
+namespace T = lerp::kit::Tokens;
+namespace ui = lerp::kit::ui;
 
 const std::vector<QString>& EditorApp::supportedLanguages() {
   static const std::vector<QString> langs = {
@@ -41,19 +44,17 @@ ComboRow* EditorApp::makeLanguageComboRow(const QString& title) {
     langs.push_back(curLang);
     selectedIdx = static_cast<int>(langs.size()) - 1;
   }
-  auto* langRow = new ComboRow();
-  langRow->setIcon(IconId::FolderCode);
-  langRow->setTitle(title);
-  langRow->setOptions(langs);
-  langRow->setSelectedIndex(selectedIdx);
-  langRow->setOnChanged([this, langs](int idx) {
-    if (idx >= 0 && idx < static_cast<int>(langs.size())) {
-      m_session.activeDoc().setLanguage(langs[static_cast<std::size_t>(idx)].toStdString());
-      m_canvas->markDirty();
-      syncWhisper();
-    }
-  });
-  return langRow;
+  return ui::ComboRow(title)
+      .icon(IconId::FolderCode)
+      .options(langs)
+      .selectedIndex(selectedIdx)
+      .onChanged([this, langs](int idx) {
+        if (idx >= 0 && idx < static_cast<int>(langs.size())) {
+          m_session.activeDoc().setLanguage(langs[static_cast<std::size_t>(idx)].toStdString());
+          m_canvas->markDirty();
+          syncWhisper();
+        }
+      });
 }
 
 // Menus, Preferences Sheet & About Dialog
@@ -85,43 +86,32 @@ void EditorApp::openFileMenuAt(QQuickItem* anchor) {
 }
 
 void EditorApp::openPreferencesSheet() {
-  auto* body = new FlexItem(FlexDirection::Column);
-  body->setSpacing(Tokens::Space::Md);
-
-  auto* grp = new PreferencesGroup();
-  grp->setTitle(QStringLiteral("Display & Editing"));
-
-  auto* lineNumRow = new SwitchRow();
-  lineNumRow->setIcon(IconId::Hash);
-  lineNumRow->setTitle(QStringLiteral("Line Numbers"));
-  lineNumRow->setSubtitle(QStringLiteral("Show line numbers in the left gutter"));
-  lineNumRow->setChecked(m_canvas->showLineNumbers());
-  lineNumRow->setOnToggled([this](bool on) { m_canvas->setShowLineNumbers(on); });
-  grp->addRow(lineNumRow);
-
-  auto* syntaxRow = new SwitchRow();
-  syntaxRow->setIcon(IconId::Sparkles);
-  syntaxRow->setTitle(QStringLiteral("Syntax Highlighting"));
-  syntaxRow->setSubtitle(QStringLiteral("Colorize language keywords and literals"));
-  syntaxRow->setChecked(m_canvas->syntaxHighlight());
-  syntaxRow->setOnToggled([this](bool on) { m_canvas->setSyntaxHighlight(on); });
-  grp->addRow(syntaxRow);
-
-  auto* fontRow = new SpinRow();
-  fontRow->setIcon(IconId::Type);
-  fontRow->setTitle(QStringLiteral("Editor Font Size"));
-  fontRow->setRange(10.0, 28.0);
-  fontRow->setStep(1.0);
-  fontRow->setUnitSuffix(QStringLiteral(" px"));
-  fontRow->setValue(static_cast<double>(m_canvas->fontSizePx()));
-  fontRow->setOnValueChanged([this](double v) {
-    m_canvas->setFontSizePx(static_cast<int>(std::lround(v)));
-  });
-  grp->addRow(fontRow);
-
-  grp->addRow(makeLanguageComboRow(QStringLiteral("Syntax Language")));
-
-  body->addChild(grp, 0.0);
+  FlexItem* body =
+      ui::VStack()
+          .spacing(T::Space::Md)
+          .children(
+              ui::PreferencesGroup(QStringLiteral("Display & Editing"))
+                  .rows(
+                      ui::SwitchRow(QStringLiteral("Line Numbers"))
+                          .icon(IconId::Hash)
+                          .subtitle(QStringLiteral("Show line numbers in the left gutter"))
+                          .checked(m_canvas->showLineNumbers())
+                          .onToggled([this](bool on) { m_canvas->setShowLineNumbers(on); }),
+                      ui::SwitchRow(QStringLiteral("Syntax Highlighting"))
+                          .icon(IconId::Sparkles)
+                          .subtitle(QStringLiteral("Colorize language keywords and literals"))
+                          .checked(m_canvas->syntaxHighlight())
+                          .onToggled([this](bool on) { m_canvas->setSyntaxHighlight(on); }),
+                      ui::SpinRow(QStringLiteral("Editor Font Size"))
+                          .icon(IconId::Type)
+                          .range(10.0, 28.0)
+                          .step(1.0)
+                          .unitSuffix(QStringLiteral(" px"))
+                          .value(static_cast<double>(m_canvas->fontSizePx()))
+                          .onValueChanged([this](double v) {
+                            m_canvas->setFontSizePx(static_cast<int>(std::lround(v)));
+                          }),
+                      makeLanguageComboRow(QStringLiteral("Syntax Language"))));
 
   showBottomSheet(m_win, {
       .title = QStringLiteral("Editor Preferences"),
@@ -129,7 +119,7 @@ void EditorApp::openPreferencesSheet() {
       .maxWidth = 500.0,
       .maxHeight = 420.0,
       .onDismiss = [self = QPointer<EditorApp>(this)]() {
-        if (self && self->m_canvas) self->m_canvas->forceActiveFocus();
+        if (auto* raw = self.data(); raw && raw->m_canvas) raw->m_canvas->forceActiveFocus();
       },
   });
 }
@@ -138,30 +128,25 @@ void EditorApp::openInfoSheet() {
   const auto& doc = m_session.activeDoc();
   const auto st = doc.stats();
 
-  auto* body = new FlexItem(FlexDirection::Column);
-  body->setSpacing(Tokens::Space::Md);
-
-  auto* grp = new PreferencesGroup();
-  grp->setTitle(QStringLiteral("Document Details"));
-
-  auto addStatRow = [&grp](IconId icon, const QString& title, const QString& value) {
-    auto* row = new ActionRow();
-    row->setIcon(icon);
-    row->setTitle(title);
-    row->setSubtitle(value);
-    grp->addRow(row);
-  };
-
-  addStatRow(IconId::Folder, QStringLiteral("Location"), formatDirDisplay(doc.filePath()));
-  addStatRow(IconId::FileText, QStringLiteral("Statistics"),
-             QStringLiteral("%1 lines  ·  %2 words  ·  %3 characters")
-                 .arg(st.lines)
-                 .arg(st.words)
-                 .arg(st.chars));
-  addStatRow(IconId::Info, QStringLiteral("Encoding"), QStringLiteral("UTF-8 · LF"));
-  grp->addRow(makeLanguageComboRow(QStringLiteral("Syntax Highlighting")));
-
-  body->addChild(grp, 0.0);
+  FlexItem* body =
+      ui::VStack()
+          .spacing(T::Space::Md)
+          .children(
+              ui::PreferencesGroup(QStringLiteral("Document Details"))
+                  .rows(
+                      ui::ActionRow(QStringLiteral("Location"))
+                          .icon(IconId::Folder)
+                          .subtitle(formatDirDisplay(doc.filePath())),
+                      ui::ActionRow(QStringLiteral("Statistics"))
+                          .icon(IconId::FileText)
+                          .subtitle(QStringLiteral("%1 lines  ·  %2 words  ·  %3 characters")
+                                        .arg(st.lines)
+                                        .arg(st.words)
+                                        .arg(st.chars)),
+                      ui::ActionRow(QStringLiteral("Encoding"))
+                          .icon(IconId::Info)
+                          .subtitle(QStringLiteral("UTF-8 · LF")),
+                      makeLanguageComboRow(QStringLiteral("Syntax Highlighting"))));
 
   showBottomSheet(m_win, {
       .title = QStringLiteral("Document Info"),
@@ -169,7 +154,7 @@ void EditorApp::openInfoSheet() {
       .maxWidth = 480.0,
       .maxHeight = 420.0,
       .onDismiss = [self = QPointer<EditorApp>(this)]() {
-        if (self && self->m_canvas) self->m_canvas->forceActiveFocus();
+        if (auto* raw = self.data(); raw && raw->m_canvas) raw->m_canvas->forceActiveFocus();
       },
   });
 }
@@ -375,31 +360,33 @@ void EditorApp::requestCloseTab(std::size_t idx) {
             {QStringLiteral("save"), QStringLiteral("Save"), RowTone::Suggested, true},
         },
         .onResponse = [self = QPointer<EditorApp>(this), targetDocId](const QString& id) {
-          if (!self) return;
-          const auto curIdx = self->findTabIndex(targetDocId);
+          auto* raw = self.data();
+          if (!raw) return;
+          const auto curIdx = raw->findTabIndex(targetDocId);
           if (!curIdx) return;
           if (id == QLatin1String("discard")) {
-            const bool closedActive = (*curIdx == self->m_session.activeIndex());
-            self->m_session.closeTab(*curIdx);
-            self->bindActiveDocument(closedActive);
+            const bool closedActive = (*curIdx == raw->m_session.activeIndex());
+            raw->m_session.closeTab(*curIdx);
+            raw->bindActiveDocument(closedActive);
           } else if (id == QLatin1String("save")) {
-            self->m_session.selectTab(*curIdx);
-            self->bindActiveDocument();
-            const void* activeId = self->m_session.activeDoc().id();
-            if (self->m_session.activeDoc().filePath().empty()) {
-              self->promptSaveAs([self, activeId]() {
-                if (!self) return;
-                if (const auto saveIdx = self->findTabIndex(activeId)) {
-                  const bool closedActive = (*saveIdx == self->m_session.activeIndex());
-                  self->m_session.closeTab(*saveIdx);
-                  self->bindActiveDocument(closedActive);
+            raw->m_session.selectTab(*curIdx);
+            raw->bindActiveDocument();
+            const void* activeId = raw->m_session.activeDoc().id();
+            if (raw->m_session.activeDoc().filePath().empty()) {
+              raw->promptSaveAs([self, activeId]() {
+                auto* inner = self.data();
+                if (!inner) return;
+                if (const auto saveIdx = inner->findTabIndex(activeId)) {
+                  const bool closedActive = (*saveIdx == inner->m_session.activeIndex());
+                  inner->m_session.closeTab(*saveIdx);
+                  inner->bindActiveDocument(closedActive);
                 }
               });
-            } else if (self->saveCurrent()) {
-              if (const auto saveIdx = self->findTabIndex(activeId)) {
-                const bool closedActive = (*saveIdx == self->m_session.activeIndex());
-                self->m_session.closeTab(*saveIdx);
-                self->bindActiveDocument(closedActive);
+            } else if (raw->saveCurrent()) {
+              if (const auto saveIdx = raw->findTabIndex(activeId)) {
+                const bool closedActive = (*saveIdx == raw->m_session.activeIndex());
+                raw->m_session.closeTab(*saveIdx);
+                raw->bindActiveDocument(closedActive);
               }
             }
           }
@@ -475,8 +462,9 @@ void EditorApp::promptOpenPath() {
         QStringLiteral("*.sh"), QStringLiteral("*.css"), QStringLiteral("*.html"), QStringLiteral("*.xml")}},
   };
   spec.onAccept = [self = QPointer<EditorApp>(this)](const QStringList& paths) {
-    if (!self) return;
-    for (const QString& p : paths) self->openFilePath(p);
+    auto* raw = self.data();
+    if (!raw) return;
+    for (const QString& p : paths) raw->openFilePath(p);
   };
   showFileChooser(m_win, spec);
 }
@@ -495,22 +483,23 @@ void EditorApp::promptSaveAs(std::function<void()> onSaved) {
     spec.currentName = QString::fromStdString(curPath.filename().string());
   }
   spec.onAccept = [self = QPointer<EditorApp>(this), onSaved = std::move(onSaved)](const QStringList& paths) {
-    if (!self || paths.isEmpty()) return;
+    auto* raw = self.data();
+    if (!raw || paths.isEmpty()) return;
     const QString& p = paths.first();
     const std::filesystem::path fsPath(p.toStdString());
-    if (self->m_session.activeDoc().saveToFile(fsPath)) {
-      self->recordKnownMtime(fsPath);
-      self->m_lastActiveDirty = self->m_session.activeDoc().dirty();
-      self->recordRecentFile(p);
-      self->syncHeader();
-      self->syncTabBar();
-      self->syncWhisper();
-      self->m_noticeBanner->setRevealed(false);
-      self->m_canvas->markDirty();
+    if (raw->m_session.activeDoc().saveToFile(fsPath)) {
+      raw->recordKnownMtime(fsPath);
+      raw->m_lastActiveDirty = raw->m_session.activeDoc().dirty();
+      raw->recordRecentFile(p);
+      raw->syncHeader();
+      raw->syncTabBar();
+      raw->syncWhisper();
+      raw->m_noticeBanner->setRevealed(false);
+      raw->m_canvas->markDirty();
       if (onSaved) onSaved();
     }
   };
   showFileChooser(m_win, spec);
 }
 
-} // namespace lerpos::editor::ui
+} // namespace lerp::editor::ui
