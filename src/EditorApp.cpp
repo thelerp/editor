@@ -1,10 +1,8 @@
-// Pure C++23 Lerp Text Editor on liblerpkit.
-// Native LerpKit desktop architecture: tokenized Inset Sheet workspace, native TabBar,
-// WindowTitle header, SearchField Find/Replace bar, read-only & external-change
-// Banner, PreferencesGroup bottom sheets, and 3-way unsaved-changes AlertDialog.
+// Text and code editor application (tabs, find/replace, external-change banner, dialogs).
 #include "EditorApp.hpp"
 #include "lerp/kit/AppEntry.hpp"
 #include "lerp/kit/AppSettings.hpp"
+#include <lerp/kit/UI.hpp>
 
 #include <QDateTime>
 #include <QDir>
@@ -18,9 +16,11 @@
 #include <cmath>
 #include <utility>
 
-namespace lerpos::editor::ui {
+namespace lerp::editor::ui {
 
 using namespace lerp::kit;
+namespace T = lerp::kit::Tokens;
+namespace ui = lerp::kit::ui;
 
 QString formatDirDisplay(const std::filesystem::path& p) {
   if (p.empty()) return QStringLiteral("Unsaved Draft");
@@ -82,142 +82,90 @@ EditorApp::~EditorApp() {
 
 void EditorApp::buildUi() {
   // HeaderBar: [Open] [New]   WindowTitle (filename + path)   [Find] [Menu] [Window Controls]
-  m_win->headerBar()->setPadding(Tokens::Space::None, Tokens::Space::Md);
-  m_win->headerLeft()->setSpacing(Tokens::Space::Xs);
-  m_win->headerActions()->setSpacing(Tokens::Space::Xs);
+  m_win->headerBar()->setPadding(T::Space::None, T::Space::Md);
+  m_win->headerLeft()->setSpacing(T::Space::Xs);
+  m_win->headerActions()->setSpacing(T::Space::Xs);
 
-  m_openBtn = makeIconButton(IconId::Folder, [this]() {
-    openFileMenuAt(m_openBtn);
-  }, Tokens::ControlSize::Sm, Tokens::Type::TitleSm, ButtonVariant::Ghost);
-  m_win->headerLeft()->addChild(m_openBtn, 0.0);
+  m_win->headerLeft()->addChild(
+      ui::Btn(IconId::Folder)
+          .ref(m_openBtn)
+          .iconSize(T::Type::TitleSm)
+          .variant(ButtonVariant::Ghost)
+          .radius(T::Radius::Md)
+          .controlHeight(T::ControlSize::Sm)
+          .fixedWidth(T::ControlSize::Sm)
+          .onClick([this]() { openFileMenuAt(m_openBtn); }),
+      0.0);
 
-  auto* newTabBtn = makeIconButton(IconId::Plus, [this]() {
-    m_session.newTab();
-    bindActiveDocument();
-  }, Tokens::ControlSize::Sm, Tokens::Type::TitleSm, ButtonVariant::Ghost);
-  m_win->headerLeft()->addChild(newTabBtn, 0.0);
+  m_win->headerLeft()->addChild(
+      ui::Btn(IconId::Plus)
+          .iconSize(T::Type::TitleSm)
+          .variant(ButtonVariant::Ghost)
+          .radius(T::Radius::Md)
+          .controlHeight(T::ControlSize::Sm)
+          .fixedWidth(T::ControlSize::Sm)
+          .onClick([this]() {
+            m_session.newTab();
+            bindActiveDocument();
+          }),
+      0.0);
 
-  m_headerTitle = new WindowTitle();
-  m_headerTitle->setAlign(FlexAlign::Center);
-  m_headerTitle->setSubtitleElide(TextElide::Middle);
-  m_win->headerCenter()->addChild(m_headerTitle, 1.0);
+  m_win->headerCenter()->addChild(
+      ui::WindowTitle()
+          .ref(m_headerTitle)
+          .align(FlexAlign::Center)
+          .subtitleElide(TextElide::Middle),
+      1.0);
 
   // HeaderBar Right: Search + Overflow Menu
-  auto* searchBtn = makeIconButton(IconId::Search, [this]() {
-    if (m_findOpen) closeFindBar();
-    else openFindBar(false);
-  }, Tokens::ControlSize::Sm, Tokens::Type::TitleSm, ButtonVariant::Ghost);
-  m_win->headerActions()->addChild(searchBtn, 0.0);
+  m_win->headerActions()->addChild(
+      ui::Btn(IconId::Search)
+          .iconSize(T::Type::TitleSm)
+          .variant(ButtonVariant::Ghost)
+          .radius(T::Radius::Md)
+          .controlHeight(T::ControlSize::Sm)
+          .fixedWidth(T::ControlSize::Sm)
+          .onClick([this]() {
+            if (m_findOpen) closeFindBar();
+            else openFindBar(false);
+          }),
+      0.0);
 
-  m_menuBtn = makeIconButton(IconId::MoreVertical, [this]() {
-    openMainMenu();
-  }, Tokens::ControlSize::Sm, Tokens::Type::TitleSm, ButtonVariant::Ghost);
-  m_win->headerActions()->addChild(m_menuBtn, 0.0);
+  m_win->headerActions()->addChild(
+      ui::Btn(IconId::MoreVertical)
+          .ref(m_menuBtn)
+          .iconSize(T::Type::TitleSm)
+          .variant(ButtonVariant::Ghost)
+          .radius(T::Radius::Md)
+          .controlHeight(T::ControlSize::Sm)
+          .fixedWidth(T::ControlSize::Sm)
+          .onClick([this]() { openMainMenu(); }),
+      0.0);
 
   // Auto-Revealing Unified Capsule Tab Bar (shown only when 2+ tabs)
-  m_tabBar = new TabBar();
-  m_tabBar->setPadding(Tokens::Space::Xs, Tokens::Space::Sm);
-  m_tabBar->setAutoHide(true);
-  m_tabBar->setExternalModel(true);
-  m_tabBar->setOnTabSelected([this](int idx, const QString&) {
-    const auto i = static_cast<std::size_t>(idx);
-    if (i < m_session.tabCount() && i != m_session.activeIndex()) {
-      m_session.selectTab(i);
-      bindActiveDocument();
-    }
-  });
-  m_tabBar->setOnTabClosed([this](int idx, const QString&) {
-    requestCloseTab(static_cast<std::size_t>(idx));
-  });
-  m_tabBar->setOnAddRequested([this]() {
-    m_session.newTab();
-    bindActiveDocument();
-  });
-  m_win->contentRoot()->addChild(m_tabBar, 0.0);
+  m_win->contentRoot()->addChild(
+      ui::TabBar()
+          .ref(m_tabBar)
+          .also([](TabBar* tb) { tb->setPadding(T::Space::Xs, T::Space::Sm); })
+          .autoHide(true)
+          .externalModel(true)
+          .onTabSelected([this](int idx, const QString&) {
+            const auto i = static_cast<std::size_t>(idx);
+            if (i < m_session.tabCount() && i != m_session.activeIndex()) {
+              m_session.selectTab(i);
+              bindActiveDocument();
+            }
+          })
+          .onTabClosed([this](int idx, const QString&) {
+            requestCloseTab(static_cast<std::size_t>(idx));
+          })
+          .onAddRequested([this]() {
+            m_session.newTab();
+            bindActiveDocument();
+          }),
+      0.0);
 
-  // Outer Cradle -> Optional Banner + Soft Rounded Document Sheet (SurfaceLow dark / Surface light)
-  auto* cradle = new FlexItem(FlexDirection::Column);
-  cradle->setBackground(ColorRole::WindowBg, Tokens::Radius::None);
-  cradle->setPadding(Tokens::Space::Xs, Tokens::Space::Sm);
-  cradle->setSpacing(Tokens::Space::Xs);
-  m_win->contentRoot()->addChild(cradle, 1.0);
-
-  // Notice Banner (read-only files, external file edits, or load errors)
-  m_noticeBanner = new Banner();
-  m_noticeBanner->setDismissible(true);
-  m_noticeBanner->setRevealed(false);
-  cradle->addChild(m_noticeBanner, 0.0);
-
-  auto* sheet = new FlexItem(FlexDirection::Column);
-  auto syncSheetRole = [sheet]() {
-    sheet->setBackground(Theme::instance().isDark() ? ColorRole::SurfaceLow : ColorRole::Surface,
-                         Tokens::Radius::Card);
-  };
-  syncSheetRole();
-  connect(&Theme::instance(), &Theme::changed, sheet, syncSheetRole);
-  sheet->setClip(true);
-  sheet->setOnDrop([this](const QList<QUrl>& urls, Qt::DropAction) {
-    for (const QUrl& u : urls) {
-      if (!u.isLocalFile()) continue;
-      const QString p = u.toLocalFile();
-      if (QFileInfo::exists(p) && !QFileInfo(p).isDir()) openFilePath(p);
-    }
-  });
-  cradle->addChild(sheet, 1.0);
-
-  // Floating Find & Replace Bar Using Native SearchField
-  m_findWrap = new FlexItem(FlexDirection::Row);
-  m_findWrap->setPadding(Tokens::Space::Sm, Tokens::Space::Md);
-  m_findWrap->setAlign(FlexAlign::Center);
-  m_findWrap->setVisibleInLayout(false);
-  m_findWrap->addChild(new Spacer(), 1.0);
-
-  auto* findBar = new FlexItem(FlexDirection::Row);
-  findBar->setBackground(ColorRole::PopoverBg, Tokens::Radius::Lg);
-  findBar->setPadding(Tokens::Space::Xs, Tokens::Space::Sm);
-  findBar->setSpacing(Tokens::Space::Sm);
-  findBar->setAlign(FlexAlign::Center);
-
-  m_searchField = new SearchField();
-  m_searchField->setPlaceholder(QStringLiteral("Find…"));
-  m_searchField->setShowNavigation(true);
-  m_searchField->setShowZeroMatches(true);
-  m_searchField->setFixedWidth(212.0);
-  m_searchField->setOnTextChanged([this](const QString&) { runFind(); });
-  m_searchField->setOnAccepted([this]() { stepMatch(1); });
-  m_searchField->setOnPrev([this]() { stepMatch(-1); });
-  m_searchField->setOnNext([this]() { stepMatch(1); });
-  findBar->addChild(m_searchField, 0.0);
-
-  m_replaceWrap = new FlexItem(FlexDirection::Row);
-  m_replaceWrap->setSpacing(Tokens::Space::Xs);
-  m_replaceWrap->setAlign(FlexAlign::Center);
-  m_replaceWrap->setVisibleInLayout(false);
-
-  m_replaceField = new TextField();
-  m_replaceField->setPlaceholder(QStringLiteral("Replace…"));
-  m_replaceField->setControlHeight(Tokens::ControlSize::Md);
-  m_replaceField->setFixedWidth(136.0);
-  m_replaceField->setOnAccepted([this]() { replaceAllNow(); });
-  m_replaceWrap->addChild(m_replaceField, 0.0);
-
-  m_repAllBtn = new Button();
-  m_repAllBtn->setText(QStringLiteral("Replace All"));
-  m_repAllBtn->setFontSize(Tokens::Type::Label);
-  m_repAllBtn->setVariant(ButtonVariant::Subtle);
-  m_repAllBtn->setRadius(Tokens::Radius::Md);
-  m_repAllBtn->setControlHeight(Tokens::ControlSize::Md);
-  m_repAllBtn->setOnClick([this]() { replaceAllNow(); });
-  m_replaceWrap->addChild(m_repAllBtn, 0.0);
-  findBar->addChild(m_replaceWrap, 0.0);
-
-  findBar->addChild(makeIconButton(IconId::X, [this]() { closeFindBar(); },
-                                   Tokens::ControlSize::Xs, Tokens::Type::BodySm, ButtonVariant::Ghost, true),
-                    0.0);
-  m_findWrap->addChild(findBar, 0.0);
-  sheet->addChild(m_findWrap, 0.0);
-
-  // Code Editor Canvas Inside the Rounded Sheet
+  // Code Editor Canvas (custom QQuickItem embedded via ui::Child inside the rounded sheet)
   m_canvas = new CodeCanvas();
   m_canvas->setOnTextChanged([this]() {
     const bool nowDirty = m_session.activeDoc().dirty();
@@ -230,18 +178,101 @@ void EditorApp::buildUi() {
   });
   m_canvas->setOnCursorChanged([this]() { syncWhisper(); });
   m_canvas->setOnContextMenu([this](QPointF pos) { openEditorContextMenu(pos); });
-  sheet->addChild(m_canvas, 1.0);
+
+  // Outer Cradle -> Optional Banner + Soft Rounded Document Sheet (SurfaceLow dark / Surface light)
+  m_win->contentRoot()->addChild(
+      ui::VStack()
+          .bg(ColorRole::WindowBg, T::Radius::None)
+          .padding(T::Space::Xs, T::Space::Sm)
+          .spacing(T::Space::Xs)
+          .children(
+              // Notice Banner (read-only files, external file edits, or load errors)
+              ui::Banner()
+                  .ref(m_noticeBanner)
+                  .dismissible(true)
+                  .revealed(false),
+              ui::VStack()
+                  .grow(1.0)
+                  .clip(true)
+                  .onTheme([](FlexItem* s, const Palette&) {
+                    s->setBackground(
+                        Theme::instance().isDark() ? ColorRole::SurfaceLow : ColorRole::Surface,
+                        T::Radius::Card);
+                  })
+                  .also([this](FlexItem* s) {
+                    s->setOnDrop([this](const QList<QUrl>& urls, Qt::DropAction) {
+                      for (const QUrl& u : urls) {
+                        if (!u.isLocalFile()) continue;
+                        const QString p = u.toLocalFile();
+                        if (QFileInfo::exists(p) && !QFileInfo(p).isDir()) openFilePath(p);
+                      }
+                    });
+                  })
+                  .children(
+                      // Floating Find & Replace Bar Using Native SearchField
+                      ui::HStack()
+                          .ref(m_findWrap)
+                          .padding(T::Space::Sm, T::Space::Md)
+                          .align(FlexAlign::Center)
+                          .visible(false)
+                          .children(
+                              ui::Spacer(1.0),
+                              ui::HStack()
+                                  .bg(ColorRole::PopoverBg, T::Radius::Lg)
+                                  .padding(T::Space::Xs, T::Space::Sm)
+                                  .spacing(T::Space::Sm)
+                                  .align(FlexAlign::Center)
+                                  .children(
+                                      ui::SearchField()
+                                          .ref(m_searchField)
+                                          .placeholder(QStringLiteral("Find…"))
+                                          .showNavigation(true)
+                                          .showZeroMatches(true)
+                                          .also([](SearchField* sf) { sf->setFixedWidth(212.0); })
+                                          .onTextChanged([this](const QString&) { runFind(); })
+                                          .onAccepted([this]() { stepMatch(1); })
+                                          .onPrev([this]() { stepMatch(-1); })
+                                          .onNext([this]() { stepMatch(1); }),
+                                      ui::HStack()
+                                          .ref(m_replaceWrap)
+                                          .spacing(T::Space::Xs)
+                                          .align(FlexAlign::Center)
+                                          .visible(false)
+                                          .children(
+                                              ui::Input()
+                                                  .ref(m_replaceField)
+                                                  .placeholder(QStringLiteral("Replace…"))
+                                                  .controlHeight(T::ControlSize::Md)
+                                                  .also([](TextField* tf) { tf->setFixedWidth(136.0); })
+                                                  .onAccepted([this]() { replaceAllNow(); }),
+                                              ui::Btn(QStringLiteral("Replace All"))
+                                                  .ref(m_repAllBtn)
+                                                  .font(T::Type::Label, QFont::Medium)
+                                                  .variant(ButtonVariant::Subtle)
+                                                  .radius(T::Radius::Md)
+                                                  .controlHeight(T::ControlSize::Md)
+                                                  .onClick([this]() { replaceAllNow(); })),
+                                      ui::Btn(IconId::X)
+                                          .iconSize(T::Type::BodySm)
+                                          .variant(ButtonVariant::Ghost)
+                                          .circular(true)
+                                          .controlHeight(T::ControlSize::Xs)
+                                          .fixedWidth(T::ControlSize::Xs)
+                                          .onClick([this]() { closeFindBar(); }))),
+                      ui::Child(m_canvas, 1.0))),
+      1.0);
 
   // Borderless overlaid status pill (bottom-right of canvas; no CPU canvas repaint on hover)
-  m_whisperBtn = new Button(m_canvas);
-  m_whisperBtn->setVariant(ButtonVariant::Subtle);
-  m_whisperBtn->setRadius(Tokens::Radius::Pill);
-  m_whisperBtn->setCornerCurve(CornerCurve::Circular);
-  m_whisperBtn->setFontSize(Tokens::Type::Caption);
-  m_whisperBtn->setFontWeight(QFont::Medium);
-  m_whisperBtn->setControlHeight(Tokens::ControlSize::Xs);
-  m_whisperBtn->setZ(20.0);
-  m_whisperBtn->setOnClick([this]() { openInfoSheet(); });
+  ui::Btn()
+      .ref(m_whisperBtn)
+      .variant(ButtonVariant::Subtle)
+      .radius(T::Radius::Pill)
+      .also([](Button* b) { b->setCornerCurve(CornerCurve::Circular); })
+      .font(T::Type::Caption, QFont::Medium)
+      .controlHeight(T::ControlSize::Xs)
+      .z(20.0)
+      .onClick([this]() { openInfoSheet(); })
+      .mount(m_canvas);
   connect(m_canvas, &QQuickItem::widthChanged, this, [this]() { positionWhisper(); });
   connect(m_canvas, &QQuickItem::heightChanged, this, [this]() { positionWhisper(); });
 }
@@ -311,7 +342,7 @@ void EditorApp::saveAllAndClose() {
       m_session.selectTab(i);
       bindActiveDocument();
       promptSaveAs([self = QPointer<EditorApp>(this)]() {
-        if (self) self->saveAllAndClose();
+        if (auto* raw = self.data()) raw->saveAllAndClose();
       });
       return;
     }
@@ -565,6 +596,6 @@ void EditorApp::cycleTab(int delta) {
   bindActiveDocument();
 }
 
-} // namespace lerpos::editor::ui
+} // namespace lerp::editor::ui
 
-LERPKIT_APP_ENTRY("edit", "org.lerp.TextEditor", "Text Editor", lerpos::editor::ui::EditorApp)
+LERPKIT_APP_ENTRY("edit", "org.lerp.TextEditor", "Text Editor", lerp::editor::ui::EditorApp)

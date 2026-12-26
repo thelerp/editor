@@ -16,7 +16,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace lerpos::editor::ui {
+namespace lerp::editor::ui {
 
 [[nodiscard]] QString formatDirDisplay(const std::filesystem::path& p);
 
@@ -84,10 +84,10 @@ private:
   bool m_lastActiveDirty = false;
   bool m_forceClose = false;
   lerp::kit::Window* m_win = nullptr;
-  lerpos::editor::EditorSession m_session;
+  lerp::editor::EditorSession m_session;
   std::vector<QString> m_recentFiles;
   std::unordered_map<std::string, qint64> m_knownMtimes;
-  std::vector<lerpos::editor::FindMatch> m_matches;
+  std::vector<lerp::editor::FindMatch> m_matches;
   int m_activeMatch = -1;
 
   lerp::kit::Button* m_openBtn = nullptr;
@@ -104,4 +104,4 @@ private:
   lerp::kit::Button* m_whisperBtn = nullptr;
 };
 
-} // namespace lerpos::editor::ui
+} // namespace lerp::editor::ui
